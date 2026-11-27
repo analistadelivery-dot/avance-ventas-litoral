@@ -1,0 +1,14 @@
+1. Descomprimir este ZIP.
+2. Copiar app.py, index.html, requirements.txt, render.yaml y README.md en:
+   C:\Users\alematti\Downloads\Recuperar Consumo\avance-ventas-litoral
+3. Elegir Reemplazar los archivos en el destino.
+4. NO borrar la carpeta data ni el archivo Avance HLxdia.xls.
+5. En GitHub Desktop, confirmar que aparezcan los archivos modificados y data/Avance HLxdia.xls.
+6. Escribir el resumen: Configurar actualización automática desde Cognos
+7. Presionar Commit to main y luego Push origin.
+8. En Render, verificar Auto-Deploy = On Commit. El deploy debería comenzar al recibir el push.
+
+Se pueden eliminar más adelante estos archivos viejos, pero no bloquean Render:
+- app.yaml
+- README_GITHUB.md
+- README_RENDER.md

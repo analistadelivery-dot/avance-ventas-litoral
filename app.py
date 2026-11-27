@@ -1,73 +1,63 @@
 import os
-from flask import Flask, jsonify, send_from_directory
-from databricks import sql
+import re
+from pathlib import Path
+from flask import Flask, jsonify, make_response, send_file, send_from_directory
 
-app = Flask(__name__, static_folder='.', static_url_path='')
-
-VIEW = 'brewdat_uc_saz_prod.gld_saz_sales_avance_de_ventas_ar.vw_avance_de_ventas_por_planillas_ar'
-
-
-def db_connection():
-    required = ['DATABRICKS_SERVER_HOSTNAME', 'DATABRICKS_HTTP_PATH', 'DATABRICKS_TOKEN']
-    missing = [key for key in required if not os.getenv(key)]
-    if missing:
-        raise RuntimeError('Faltan variables en Render: ' + ', '.join(missing))
-    return sql.connect(
-        server_hostname=os.environ['DATABRICKS_SERVER_HOSTNAME'],
-        http_path=os.environ['DATABRICKS_HTTP_PATH'],
-        access_token=os.environ['DATABRICKS_TOKEN'],
-    )
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "data"
+app = Flask(__name__, static_folder=str(BASE_DIR), static_url_path="")
 
 
-@app.get('/')
+def latest_sales_file():
+    if not DATA_DIR.exists():
+        return None
+    pattern = re.compile(r"^avance(?:\+|\s+)hlxdia(?:\s+\(\d+\))?\.xls$", re.IGNORECASE)
+    preferred = [DATA_DIR / "avance_hl_dia.xls", DATA_DIR / "Avance HLxdia.xls"]
+    for candidate in preferred:
+        if candidate.is_file():
+            return candidate
+    matches = [p for p in DATA_DIR.iterdir() if p.is_file() and pattern.match(p.name)]
+    return max(matches, key=lambda p: p.stat().st_mtime) if matches else None
+
+
+@app.get("/")
 def index():
-    return send_from_directory('.', 'index.html')
+    return send_from_directory(BASE_DIR, "index.html")
 
 
-@app.get('/health')
+@app.get("/health")
 def health():
-    return jsonify(status='ok')
+    return jsonify(status="ok")
 
 
-@app.get('/api/test-databricks')
-def test_databricks():
-    try:
-        with db_connection() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute('SELECT current_user(), current_catalog(), current_schema()')
-                row = cursor.fetchone()
+@app.get("/api/ventas-actuales")
+def ventas_actuales():
+    source = latest_sales_file()
+    if source is None:
         return jsonify(
-            ok=True,
-            message='Conexion con Databricks correcta',
-            current_user=row[0],
-            current_catalog=row[1],
-            current_schema=row[2],
-            view=VIEW,
-        )
-    except Exception as exc:
-        app.logger.exception('Error de conexion con Databricks')
-        return jsonify(ok=False, error=str(exc)), 500
+            ok=False,
+            error="No se encontró un XLS de Avance HLxdia dentro de la carpeta data."
+        ), 404
+    response = make_response(send_file(source, mimetype="application/vnd.ms-excel"))
+    response.headers["X-Data-Filename"] = source.name
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
 
 
-@app.get('/api/test-view')
-def test_view():
-    try:
-        with db_connection() as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(f'SELECT * FROM {VIEW} LIMIT 1')
-                columns = [item[0] for item in cursor.description]
-                row = cursor.fetchone()
-        return jsonify(ok=True, columns=columns, sample=dict(zip(columns, row)) if row else None)
-    except Exception as exc:
-        app.logger.exception('Error al consultar la vista')
-        return jsonify(ok=False, error=str(exc), view=VIEW), 500
+@app.get("/data/<path:filename>")
+def data_file(filename):
+    response = make_response(send_from_directory(DATA_DIR, filename))
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
 
 
-@app.get('/<path:path>')
+@app.get("/<path:path>")
 def static_files(path):
-    return send_from_directory('.', path)
+    return send_from_directory(BASE_DIR, path)
 
 
-if __name__ == '__main__':
-    port = int(os.environ.get('PORT', '10000'))
-    app.run(host='0.0.0.0', port=port)
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "10000"))
+    app.run(host="0.0.0.0", port=port)
