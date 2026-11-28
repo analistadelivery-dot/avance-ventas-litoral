@@ -1,0 +1,14 @@
+1. Copiar TODO el contenido de esta carpeta en la raíz local del repositorio.
+2. Reemplazar app.py, index.html, render.yaml, requirements.txt, README.md y .gitignore.
+3. Reemplazar también la carpeta data completa.
+4. Eliminar del repositorio los archivos obsoletos si todavía existen:
+   app.yaml
+   README_GITHUB.md
+   README_RENDER.md
+   INSTRUCCIONES_REEMPLAZO.txt
+5. En GitHub Desktop seleccionar todos los cambios.
+6. Commit: Corregir actualización automática y versión móvil
+7. Push origin.
+8. En Render esperar el deploy automático del último commit.
+9. Probar /api/estado-datos. Debe devolver ok:true y la hora 28/11/2026 11:50:42.
+10. Abrir el tablero con Ctrl+F5 para evitar conservar la versión anterior.

@@ -1,10 +1,13 @@
 # Avance de Ventas Litoral
 
-Dashboard publicado en Render. Lee automáticamente el archivo de Cognos ubicado en `data`.
+Aplicación Flask publicada en Render.
 
-Nombres de archivo admitidos:
-- `data/Avance HLxdia.xls`
-- `data/avance_hl_dia.xls`
-- Variantes de Cognos como `Avance HLxdia (1).xls`
+- Lee automáticamente el archivo Excel más reciente dentro de `data/`.
+- Lee la fecha desde `data/ultima_actualizacion.json`.
+- Mantiene la carga manual como respaldo.
+- Incluye diseño responsive para teléfono.
 
-La carga manual desde el navegador se mantiene como respaldo.
+Endpoints de control:
+- `/health`
+- `/api/estado-datos`
+- `/api/ventas-actuales`
