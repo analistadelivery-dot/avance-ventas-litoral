@@ -40,6 +40,7 @@ def ventas_actuales():
         ), 404
     response = make_response(send_file(source, mimetype="application/vnd.ms-excel"))
     response.headers["X-Data-Filename"] = source.name
+    response.headers["X-Data-Updated-At"] = str(int(source.stat().st_mtime))
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"
