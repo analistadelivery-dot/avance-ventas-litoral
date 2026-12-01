@@ -3,11 +3,12 @@ import os
 from datetime import datetime
 from pathlib import Path
 
-from flask import Flask, jsonify, make_response, send_file, send_from_directory
+from flask import Flask, jsonify, make_response, request, send_file, send_from_directory
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 METADATA_FILE = DATA_DIR / "ultima_actualizacion.json"
+BUSINESS_DAYS_FILE = DATA_DIR / "dias_habiles.json"
 app = Flask(__name__, static_folder=str(BASE_DIR), static_url_path="")
 
 
@@ -48,6 +49,30 @@ def load_metadata(source):
     }
 
 
+
+def load_business_days():
+    if not BUSINESS_DAYS_FILE.is_file():
+        return {}
+    try:
+        with BUSINESS_DAYS_FILE.open("r", encoding="utf-8-sig") as handle:
+            data = json.load(handle)
+        return {
+            str(month): float(days)
+            for month, days in data.items()
+            if isinstance(month, str) and 0.5 <= float(days) <= 31
+        }
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def save_business_days(data):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    temporary = BUSINESS_DAYS_FILE.with_suffix(".tmp")
+    with temporary.open("w", encoding="utf-8") as handle:
+        json.dump(data, handle, ensure_ascii=False, indent=2, sort_keys=True)
+    temporary.replace(BUSINESS_DAYS_FILE)
+
+
 def no_cache(response):
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
@@ -63,6 +88,33 @@ def index():
 @app.get("/health")
 def health():
     return jsonify(status="ok")
+
+
+
+@app.get("/api/dias-habiles")
+def get_dias_habiles():
+    return no_cache(jsonify(ok=True, dias=load_business_days()))
+
+
+@app.post("/api/dias-habiles")
+def set_dias_habiles():
+    payload = request.get_json(silent=True) or {}
+    month = str(payload.get("mes", "")).strip()
+    try:
+        days = float(payload.get("dias"))
+    except (TypeError, ValueError):
+        return jsonify(ok=False, error="La cantidad de días no es válida."), 400
+    if len(month) != 7 or month[4] != "-" or not month.replace("-", "").isdigit():
+        return jsonify(ok=False, error="El mes debe tener formato AAAA-MM."), 400
+    year, month_number = month.split("-")
+    if not (1 <= int(month_number) <= 12):
+        return jsonify(ok=False, error="El mes no es válido."), 400
+    if not (0.5 <= days <= 31):
+        return jsonify(ok=False, error="Los días deben estar entre 0,5 y 31."), 400
+    data = load_business_days()
+    data[month] = days
+    save_business_days(data)
+    return no_cache(jsonify(ok=True, mes=month, dias=days, todos=data))
 
 
 @app.get("/api/estado-datos")
