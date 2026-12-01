@@ -1,6 +1,7 @@
 import json
 import os
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 from flask import Flask, jsonify, make_response, request, send_file, send_from_directory
@@ -10,6 +11,7 @@ DATA_DIR = BASE_DIR / "data"
 METADATA_FILE = DATA_DIR / "ultima_actualizacion.json"
 BUSINESS_DAYS_FILE = DATA_DIR / "dias_habiles.json"
 app = Flask(__name__, static_folder=str(BASE_DIR), static_url_path="")
+LOCAL_TZ = ZoneInfo("America/Argentina/Buenos_Aires")
 
 
 def latest_sales_file():
@@ -34,13 +36,15 @@ def load_metadata(source):
 
     updated_iso = metadata.get("actualizado")
     updated_visible = metadata.get("actualizado_visible")
-    file_stamp = datetime.fromtimestamp(source.stat().st_mtime).astimezone()
+    file_stamp = datetime.fromtimestamp(source.stat().st_mtime, tz=LOCAL_TZ)
     metadata_stamp = None
     if updated_iso:
         try:
             metadata_stamp = datetime.fromisoformat(str(updated_iso))
             if metadata_stamp.tzinfo is None:
-                metadata_stamp = metadata_stamp.astimezone()
+                metadata_stamp = metadata_stamp.replace(tzinfo=LOCAL_TZ)
+            else:
+                metadata_stamp = metadata_stamp.astimezone(LOCAL_TZ)
         except (TypeError, ValueError):
             metadata_stamp = None
     # If the Excel was replaced but the JSON was not, use the newer file timestamp.
