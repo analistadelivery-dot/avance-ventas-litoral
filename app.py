@@ -34,10 +34,19 @@ def load_metadata(source):
 
     updated_iso = metadata.get("actualizado")
     updated_visible = metadata.get("actualizado_visible")
-    if not updated_iso:
-        stamp = datetime.fromtimestamp(source.stat().st_mtime).astimezone()
-        updated_iso = stamp.isoformat(timespec="seconds")
-        updated_visible = stamp.strftime("%d/%m/%Y %H:%M:%S")
+    file_stamp = datetime.fromtimestamp(source.stat().st_mtime).astimezone()
+    metadata_stamp = None
+    if updated_iso:
+        try:
+            metadata_stamp = datetime.fromisoformat(str(updated_iso))
+            if metadata_stamp.tzinfo is None:
+                metadata_stamp = metadata_stamp.astimezone()
+        except (TypeError, ValueError):
+            metadata_stamp = None
+    # If the Excel was replaced but the JSON was not, use the newer file timestamp.
+    if metadata_stamp is None or file_stamp.timestamp() > metadata_stamp.timestamp() + 60:
+        updated_iso = file_stamp.isoformat(timespec="seconds")
+        updated_visible = file_stamp.strftime("%d/%m/%Y %H:%M:%S")
 
     return {
         "ok": True,
